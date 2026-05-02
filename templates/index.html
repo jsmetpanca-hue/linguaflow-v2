@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinguaFlow — AI Translation & Localization</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="topbar">
+        <div class="brand">
+            <span class="logo">🌐</span>
+            <span class="brand-name">LinguaFlow</span>
+            <span class="brand-tag">AI Translation Platform</span>
+        </div>
+        <div class="nav-links">
+            <a href="#dashboard" class="nav-link active" data-section="dashboard">Dashboard</a>
+            <a href="#translator" class="nav-link" data-section="translator">Translator</a>
+            <a href="#projects" class="nav-link" data-section="projects">Projects</a>
+            <a href="#agents" class="nav-link" data-section="agents">AI Agents</a>
+            <a href="#tm" class="nav-link" data-section="tm">Translation Memory</a>
+        </div>
+        <div class="nav-user">
+            <span class="status-dot"></span> Online
+        </div>
+    </nav>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="section active">
+        <div class="section-header">
+            <h1>Dashboard</h1>
+            <p class="subtitle">Translation activity at a glance</p>
+        </div>
+
+        <div class="stats-row">
+            <div class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-value">{{ projects|length }}</div>
+                <div class="stat-label">Active Projects</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🌍</div>
+                <div class="stat-value">{{ language_pairs|length }}</div>
+                <div class="stat-label">Language Pairs</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🤖</div>
+                <div class="stat-value">{{ agents|length }}</div>
+                <div class="stat-label">AI Agents</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📝</div>
+                <div class="stat-value">{{ tm_entries|length }}</div>
+                <div class="stat-label">TM Entries</div>
+            </div>
+        </div>
+
+        <!-- Quality Metrics -->
+        <div class="panel">
+            <h2 class="panel-title">Quality Metrics</h2>
+            <div class="metrics-grid">
+                {% for m in quality_metrics %}
+                <div class="metric-card">
+                    <div class="metric-ring" data-value="{{ m.value }}">
+                        <svg viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="42" class="ring-bg"/>
+                            <circle cx="50" cy="50" r="42" class="ring-fill" style="stroke-dasharray: {{ m.value * 2.64 }} 264;"/>
+                        </svg>
+                        <span class="metric-value">{{ m.value }}</span>
+                    </div>
+                    <div class="metric-label">{{ m.label }}</div>
+                    <div class="metric-trend trend-{{ m.trend }}">{% if m.trend == 'up' %}↑{% elif m.trend == 'down' %}↓{% else %}→{% endif %} {{ m.trend }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Language Pairs -->
+        <div class="panel">
+            <h2 class="panel-title">Language Pairs</h2>
+            <div class="lang-cards">
+                {% for lp in language_pairs %}
+                <div class="lang-card">
+                    <div class="lang-pair-label">
+                        <span class="lang-flag">{{ lp.source|upper }}</span>
+                        <span class="lang-arrow">→</span>
+                        <span class="lang-flag">{{ lp.target|upper }}</span>
+                    </div>
+                    <div class="lang-names">{{ lp.source_name }} → {{ lp.target_name }}</div>
+                    <div class="lang-meta">
+                        <span>{{ lp.segments }} segments</span>
+                        <span class="quality-badge">{{ lp.quality }}%</span>
+                    </div>
+                    <div class="progress-bar"><div class="progress-fill" style="width:{{ lp.quality }}%"></div></div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- TRANSLATOR (Split-Pane) -->
+    <section id="translator" class="section">
+        <div class="section-header">
+            <h1>Translator</h1>
+            <p class="subtitle">Split-pane translation editor with AI assistance</p>
+        </div>
+
+        <div class="translator-toolbar">
+            <div class="lang-selector">
+                <select id="src-lang">
+                    <option value="en" selected>English (EN)</option>
+                </select>
+                <button class="swap-btn" id="swap-lang" title="Swap languages">⇄</button>
+                <select id="tgt-lang">
+                    <option value="es" selected>Spanish (ES)</option>
+                    <option value="fr">French (FR)</option>
+                    <option value="de">German (DE)</option>
+                    <option value="ja">Japanese (JA)</option>
+                    <option value="zh">Chinese (ZH)</option>
+                </select>
+            </div>
+            <div class="toolbar-actions">
+                <button class="btn btn-primary" id="btn-translate">🤖 AI Translate</button>
+                <button class="btn btn-ghost" id="btn-tm-search">🔍 TM Search</button>
+                <button class="btn btn-ghost" id="btn-check">✅ Quality Check</button>
+            </div>
+        </div>
+
+        <div class="split-pane">
+            <div class="pane pane-source">
+                <div class="pane-header">Source</div>
+                {% for seg in editor_segments %}
+                <div class="segment" data-id="{{ seg.id }}" data-source="{{ seg.source }}">
+                    <div class="seg-id">{{ seg.id }}</div>
+                    <div class="seg-text">{{ seg.source }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="pane-divider"></div>
+            <div class="pane pane-target">
+                <div class="pane-header">Target</div>
+                {% for seg in editor_segments %}
+                <div class="segment seg-{{ seg.status }}" data-id="{{ seg.id }}">
+                    <div class="seg-id">{{ seg.id }}</div>
+                    {% if seg.target %}
+                    <div class="seg-text" contenteditable="true">{{ seg.target }}</div>
+                    {% else %}
+                    <div class="seg-text seg-empty" contenteditable="true" placeholder="Click AI Translate or type here..."></div>
+                    {% endif %}
+                    <span class="seg-status-badge badge-{{ seg.status }}">{{ seg.status }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- TM Matches Panel -->
+        <div class="panel tm-panel">
+            <h2 class="panel-title">Translation Memory Matches</h2>
+            <div id="tm-results" class="tm-list">
+                {% for tm in tm_entries[:3] %}
+                <div class="tm-item">
+                    <div class="tm-score">{{ tm.score }}%</div>
+                    <div class="tm-pair">{{ tm.lang }}</div>
+                    <div class="tm-source">{{ tm.source }}</div>
+                    <div class="tm-target">{{ tm.target }}</div>
+                    <div class="tm-usage">Used {{ tm.usage }}×</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section id="projects" class="section">
+        <div class="section-header">
+            <h1>Translation Projects</h1>
+            <p class="subtitle">Manage localization projects</p>
+        </div>
+        <div class="projects-grid">
+            {% for p in projects %}
+            <div class="project-card">
+                <div class="project-header">
+                    <h3>{{ p.name }}</h3>
+                    <span class="status-pill pill-{{ p.status }}">{{ p.status }}</span>
+                </div>
+                <div class="project-client">{{ p.client }}</div>
+                <div class="project-stats">
+                    <div class="p-stat"><span class="p-stat-label">Words</span><span class="p-stat-value">{{ "{:,}".format(p.words_translated) }} / {{ "{:,}".format(p.words_total) }}</span></div>
+                    <div class="p-stat"><span class="p-stat-label">Deadline</span><span class="p-stat-value">{{ p.deadline }}</span></div>
+                </div>
+                <div class="progress-bar"><div class="progress-fill" style="width:{{ p.progress }}%"></div></div>
+                <div class="project-langs">
+                    {% for lang in p.languages %}
+                    <span class="lang-chip">{{ lang|upper }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- AI AGENTS -->
+    <section id="agents" class="section">
+        <div class="section-header">
+            <h1>AI Agents</h1>
+            <p class="subtitle">Specialized translation agents</p>
+        </div>
+        <div class="agents-grid">
+            {% for a in agents %}
+            <div class="agent-card">
+                <div class="agent-icon">{{ a.icon }}</div>
+                <h3 class="agent-name">{{ a.name }}</h3>
+                <div class="agent-role">{{ a.role }}</div>
+                <div class="agent-stats">
+                    <div class="a-stat"><span>Tokens Used</span><strong>{{ a.tokens }}</strong></div>
+                    <div class="a-stat"><span>Accuracy</span><strong>{{ a.accuracy }}%</strong></div>
+                    <div class="a-stat"><span>Tasks</span><strong>{{ "{:,}".format(a.tasks_completed) }}</strong></div>
+                </div>
+                <div class="agent-status">
+                    <span class="status-dot dot-{{ a.status }}"></span> {{ a.status }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- TRANSLATION MEMORY -->
+    <section id="tm" class="section">
+        <div class="section-header">
+            <h1>Translation Memory</h1>
+            <p class="subtitle">Reusable translation segments</p>
+        </div>
+        <div class="tm-search-bar">
+            <input type="text" id="tm-search-input" placeholder="Search translation memory..." class="input-full">
+        </div>
+        <div class="tm-table">
+            <div class="tm-row tm-header-row">
+                <div class="tm-col">Source</div>
+                <div class="tm-col">Target</div>
+                <div class="tm-col-sm">Lang</div>
+                <div class="tm-col-sm">Score</div>
+                <div class="tm-col-sm">Usage</div>
+            </div>
+            {% for tm in tm_entries %}
+            <div class="tm-row">
+                <div class="tm-col">{{ tm.source }}</div>
+                <div class="tm-col">{{ tm.target }}</div>
+                <div class="tm-col-sm">{{ tm.lang }}</div>
+                <div class="tm-col-sm"><span class="quality-badge">{{ tm.score }}%</span></div>
+                <div class="tm-col-sm">{{ tm.usage }}×</div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <footer class="footer">
+        LinguaFlow v1.0.0 — AI Translation & Localization Platform — Built with Flask & Jinja2
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
